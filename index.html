@@ -1,0 +1,944 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Süper Ödüllü 3D Ördek Oyunu</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { 
+  font-family: 'Segoe UI', Tahoma, sans-serif; 
+  overflow: hidden; 
+  background: #1a1a2e; 
+  user-select: none;
+}
+#game-container { position: relative; width: 100vw; height: 100vh; }
+canvas { display: block; }
+
+#mainMenu {
+  position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  z-index: 100; color: white;
+}
+#mainMenu h1 {
+  font-size: 3em; margin-bottom: 10px; text-shadow: 3px 3px 6px rgba(0,0,0,0.5);
+  text-align: center; padding: 0 20px;
+}
+#mainMenu h2 { font-size: 1.5em; margin-bottom: 30px; opacity: 0.9; }
+
+.menu-btn {
+  background: linear-gradient(45deg, #f093fb 0%, #f5576c 100%);
+  color: white; border: none; padding: 15px 40px;
+  font-size: 1.2em; border-radius: 30px; cursor: pointer;
+  margin: 10px; min-width: 250px;
+  box-shadow: 0 4px 15px rgba(0,0,0,0.3); transition: transform 0.2s;
+}
+.menu-btn:hover { transform: scale(1.05); }
+.menu-btn.secondary { background: linear-gradient(45deg, #4facfe 0%, #00f2fe 100%); }
+
+#characterSelect {
+  position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+  background: linear-gradient(135deg, #fa709a 0%, #fee140 100%);
+  display: none; flex-direction: column; align-items: center; justify-content: center;
+  z-index: 101; color: white;
+}
+.char-card {
+  background: rgba(255,255,255,0.2); padding: 30px; border-radius: 20px;
+  margin: 15px; cursor: pointer; min-width: 300px; text-align: center;
+  border: 3px solid transparent; transition: all 0.3s; backdrop-filter: blur(10px);
+}
+.char-card:hover { border-color: white; transform: scale(1.05); }
+.char-card h3 { font-size: 1.5em; margin-bottom: 10px; }
+
+#settings {
+  position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+  background: linear-gradient(135deg, #30cfd0 0%, #330867 100%);
+  display: none; flex-direction: column; align-items: center; justify-content: center;
+  z-index: 101; color: white; padding: 20px;
+}
+.setting-item { margin: 15px; width: 80%; max-width: 400px; }
+.setting-item label { display: block; margin-bottom: 5px; font-size: 1.1em; }
+.setting-item input[type="range"] { width: 100%; height: 8px; border-radius: 5px; }
+.setting-item select {
+  width: 100%; padding: 10px; font-size: 1em; border-radius: 8px;
+  border: none; background: rgba(255,255,255,0.9);
+}
+
+#hud {
+  position: absolute; top: 0; left: 0; width: 100%; padding: 20px;
+  display: none; z-index: 50; color: white; pointer-events: none;
+}
+.hud-top {
+  display: flex; justify-content: space-between; align-items: center;
+  background: rgba(0,0,0,0.5); padding: 15px 25px; border-radius: 15px;
+  backdrop-filter: blur(10px);
+}
+.hud-item { font-size: 1.1em; }
+.hud-item span { color: #ffd700; font-weight: bold; font-size: 1.3em; }
+
+.distance-bar {
+  position: absolute; top: 80px; left: 20px;
+  width: 300px; background: rgba(0,0,0,0.6);
+  padding: 10px; border-radius: 10px; border: 2px solid white;
+}
+.distance-fill {
+  height: 15px; background: linear-gradient(90deg, #00ff88, #00d4ff);
+  width: 0%; border-radius: 8px; transition: width 0.3s;
+}
+
+.chaser-bar {
+  position: absolute; top: 140px; left: 20px;
+  width: 300px; background: rgba(0,0,0,0.6);
+  padding: 10px; border-radius: 10px; border: 2px solid #ff4757;
+}
+.chaser-fill {
+  height: 15px; background: linear-gradient(90deg, #ff4757, #ff6b81);
+  width: 30%; border-radius: 8px; transition: width 0.2s;
+}
+
+.skill-bar {
+  position: absolute; bottom: 30px; left: 50%; transform: translateX(-50%);
+  display: flex; gap: 10px; background: rgba(0,0,0,0.6);
+  padding: 15px; border-radius: 15px; backdrop-filter: blur(10px);
+  pointer-events: auto;
+}
+.skill-btn {
+  background: linear-gradient(45deg, #667eea, #764ba2);
+  color: white; border: 2px solid #fff; padding: 10px 20px;
+  border-radius: 10px; cursor: pointer; font-size: 0.9em; transition: all 0.2s;
+}
+.skill-btn:hover { transform: translateY(-3px); }
+.skill-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+#levelComplete {
+  position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+  background: rgba(0,0,0,0.8); display: none;
+  flex-direction: column; align-items: center; justify-content: center;
+  z-index: 90; color: white;
+}
+.heart-emoji { font-size: 5em; animation: pulse 1s infinite; }
+@keyframes pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.2); }
+}
+#levelComplete h2 { font-size: 2.5em; margin: 20px 0; }
+
+#gameOver {
+  position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+  background: rgba(0,0,0,0.9); display: none;
+  flex-direction: column; align-items: center; justify-content: center;
+  z-index: 95; color: white;
+}
+#gameOver h2 { font-size: 3em; color: #ff4757; margin-bottom: 20px; }
+
+#notification {
+  position: absolute; top: 100px; left: 50%; transform: translateX(-50%);
+  background: rgba(0,0,0,0.8); color: white; padding: 15px 30px;
+  border-radius: 25px; font-size: 1.1em; z-index: 60;
+  display: none; backdrop-filter: blur(10px);
+}
+
+@media (max-width: 768px) {
+  #mainMenu h1 { font-size: 1.8em; }
+  .menu-btn { min-width: 200px; font-size: 1em; padding: 12px 25px; }
+  .hud-top { font-size: 0.9em; padding: 10px 15px; }
+  .skill-btn { padding: 8px 12px; font-size: 0.8em; }
+  .distance-bar, .chaser-bar { width: 200px; }
+}
+</style>
+</head>
+<body>
+<div id="game-container">
+  <canvas id="gameCanvas"></canvas>
+  
+  <div id="mainMenu">
+    <h1>🦆 Süper Ödüllü 3D Ördek Oyunu 🦆</h1>
+    <h2>Yavşak Ördek & Çirkin Ördek</h2>
+    <button class="menu-btn" onclick="startGame()">🎮 Oyuna Başla</button>
+    <button class="menu-btn secondary" onclick="showCharacterSelect()">🦆 Karakter Seç</button>
+    <button class="menu-btn secondary" onclick="showSettings()">⚙️ Ayarlar</button>
+    <p id="userInfo" style="margin-top:20px;opacity:0.8;"></p>
+  </div>
+
+  <div id="characterSelect">
+    <h2 style="margin-bottom:30px;">Karakterini Seç</h2>
+    <div class="char-card" onclick="selectCharacter('sleazy')">
+      <h3>😎 Yavşak Ördek</h3>
+      <p>Hızlı ve çevik</p>
+    </div>
+    <div class="char-card" onclick="selectCharacter('ugly')">
+      <h3>😤 Çirkin Ördek</h3>
+      <p>Güçlü ve kararlı</p>
+    </div>
+    <button class="menu-btn secondary" onclick="hideAllMenus(); showMenu('mainMenu')" style="margin-top:20px;">⬅️ Geri</button>
+  </div>
+
+  <div id="settings">
+    <h2 style="margin-bottom:30px;">⚙️ Ayarlar</h2>
+    <div class="setting-item">
+      <label>Oyun Hızı: <span id="speedValue">1.0x</span></label>
+      <input type="range" id="speedSlider" min="0.5" max="2" step="0.1" value="1" oninput="updateSpeed(this.value)">
+    </div>
+    <div class="setting-item">
+      <label>Zorluk: <span id="difficultyValue">Normal</span></label>
+      <input type="range" id="difficultySlider" min="1" max="3" step="1" value="2" oninput="updateDifficulty(this.value)">
+    </div>
+    <div class="setting-item">
+      <label>Ses:</label>
+      <select id="soundSelect">
+        <option value="on">Açık</option>
+        <option value="off">Kapalı</option>
+      </select>
+    </div>
+    <button class="menu-btn secondary" onclick="hideAllMenus(); showMenu('mainMenu')" style="margin-top:20px;">⬅️ Geri</button>
+  </div>
+
+  <div id="hud">
+    <div class="hud-top">
+      <div class="hud-item">📍 Bölüm: <span id="levelDisplay">1</span>/500</div>
+      <div class="hud-item">⭐ Puan: <span id="scoreDisplay">0</span></div>
+      <div class="hud-item">❤️ Can: <span id="livesDisplay">3</span></div>
+    </div>
+    <div class="distance-bar">
+      <div class="distance-fill" id="distanceFill"></div>
+    </div>
+    <div class="chaser-bar">
+      <div class="chaser-fill" id="chaserFill"></div>
+    </div>
+    <div class="skill-bar" id="skillBar"></div>
+  </div>
+
+  <div id="notification"></div>
+
+  <div id="levelComplete">
+    <div class="heart-emoji">💕</div>
+    <h2>Bölüm Tamamlandı!</h2>
+    <p>Yavşak Ördek ve Çirkin Ördek kucaklaştı!</p>
+    <p style="font-size:1.5em;margin-top:20px;">+<span id="pointsEarned">1</span> Puan Kazandın!</p>
+    <button class="menu-btn" onclick="nextLevel()" style="margin-top:30px;">Sonraki Bölüm ➡️</button>
+  </div>
+
+  <div id="gameOver">
+    <h2>💀 YAKALANDIN!</h2>
+    <p style="font-size:1.5em;">Kovalayan seni yakaladı!</p>
+    <p style="font-size:1.2em;margin-top:10px;">Toplam Puan: <span id="finalScore">0</span></p>
+    <p style="font-size:1.2em;">Ulaşılan Bölüm: <span id="finalLevel">1</span></p>
+    <button class="menu-btn" onclick="restartGame()" style="margin-top:30px;">🔄 Tekrar Dene</button>
+    <button class="menu-btn secondary" onclick="backToMenu()">🏠 Ana Menü</button>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.155.0/build/three.min.js"></script>
+<script>
+let scene, camera, renderer, clock;
+let duck, roadSegments = [], roadMarkings = [], cars = [], coins = [], enemyChaser;
+let gameState = 'menu';
+let currentLevel = 1;
+let score = 0;
+let lives = 3;
+let selectedCharacter = 'sleazy';
+let gameSpeed = 1.0;
+let difficulty = 2;
+let soundEnabled = true;
+
+let keys = {};
+let duckVelocityY = 0;
+let isJumping = false;
+let isOnGround = true;
+let distanceTraveled = 0;
+let totalDistance = 0;
+let levelStartTime = 0;
+
+const ROAD_WIDTH = 12;
+const LANE_WIDTH = ROAD_WIDTH / 3;
+const SAFE_ZONE = 60;
+const SEGMENT_LENGTH = 200; // Her yol parçası 200 metre
+const VISIBLE_SEGMENTS = 8; // Ekranda 8 parça (1600m görünür)
+
+let skills = {
+  sleazy: [
+    { name: 'Süslü Kanat', key: '1', cooldown: 0, maxCooldown: 8000, active: false, duration: 4000 },
+    { name: 'Ördeğin Gözleri', key: '2', cooldown: 0, maxCooldown: 12000, active: false, duration: 6000 },
+    { name: 'Yemli Gıdaya Sahip', key: '3', cooldown: 0, maxCooldown: 18000, active: false, duration: 0 }
+  ],
+  ugly: [
+    { name: 'Kötü Kahramanlık', key: '1', cooldown: 0, maxCooldown: 10000, active: false, duration: 5000 },
+    { name: 'Saldırıcı', key: '2', cooldown: 0, maxCooldown: 7000, active: false, duration: 3000 },
+    { name: 'Kalkan', key: '3', cooldown: 0, maxCooldown: 15000, active: false, duration: 2500 }
+  ]
+};
+
+function saveGame() {
+  try {
+    const saveData = { level: currentLevel, score, lives, character: selectedCharacter, speed: gameSpeed, difficulty, sound: soundEnabled };
+    localStorage.setItem('duckGameSave', JSON.stringify(saveData));
+  } catch(e) {}
+}
+
+function loadGame() {
+  try {
+    const data = localStorage.getItem('duckGameSave');
+    if (data) {
+      const s = JSON.parse(data);
+      currentLevel = s.level || 1; score = s.score || 0; lives = s.lives || 3;
+      selectedCharacter = s.character || 'sleazy';
+      gameSpeed = s.speed || 1.0; difficulty = s.difficulty || 2;
+      soundEnabled = s.sound !== false;
+      return true;
+    }
+  } catch(e) {}
+  return false;
+}
+
+let audioCtx = null;
+function initAudio() {
+  if (!soundEnabled) return;
+  try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch(e) {}
+}
+function playSound(freq, duration = 0.1) {
+  if (!soundEnabled || !audioCtx) return;
+  try {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.frequency.value = freq; osc.type = 'sine';
+    gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+    osc.start(); osc.stop(audioCtx.currentTime + duration);
+  } catch(e) {}
+}
+
+function createDuck(color1 = 0xffffff, color2 = 0xffd700) {
+  const duckGroup = new THREE.Group();
+  const bodyGeo = new THREE.SphereGeometry(0.6, 16, 16);
+  bodyGeo.scale(1, 0.8, 1.3);
+  const bodyMat = new THREE.MeshPhongMaterial({ color: color1 });
+  const body = new THREE.Mesh(bodyGeo, bodyMat);
+  body.position.y = 0.7; duckGroup.add(body);
+  
+  const headGeo = new THREE.SphereGeometry(0.4, 16, 16);
+  const head = new THREE.Mesh(headGeo, new THREE.MeshPhongMaterial({ color: color1 }));
+  head.position.set(0, 1.4, 0.4); duckGroup.add(head);
+  
+  const beakGeo = new THREE.ConeGeometry(0.15, 0.4, 4);
+  beakGeo.rotateX(Math.PI / 2);
+  const beak = new THREE.Mesh(beakGeo, new THREE.MeshPhongMaterial({ color: 0xff8c00 }));
+  beak.position.set(0, 1.35, 0.85); duckGroup.add(beak);
+  
+  const eyeGeo = new THREE.SphereGeometry(0.08, 8, 8);
+  const eyeMat = new THREE.MeshPhongMaterial({ color: 0x000000 });
+  const eyeL = new THREE.Mesh(eyeGeo, eyeMat); eyeL.position.set(-0.15, 1.5, 0.7); duckGroup.add(eyeL);
+  const eyeR = new THREE.Mesh(eyeGeo, eyeMat); eyeR.position.set(0.15, 1.5, 0.7); duckGroup.add(eyeR);
+  
+  const wingGeo = new THREE.BoxGeometry(0.1, 0.6, 0.8);
+  const wingMat = new THREE.MeshPhongMaterial({ color: color2 });
+  const wingL = new THREE.Mesh(wingGeo, wingMat); wingL.position.set(-0.65, 0.7, 0); wingL.rotation.z = 0.2; duckGroup.add(wingL);
+  const wingR = new THREE.Mesh(wingGeo, wingMat); wingR.position.set(0.65, 0.7, 0); wingR.rotation.z = -0.2; duckGroup.add(wingR);
+  
+  const footGeo = new THREE.BoxGeometry(0.3, 0.1, 0.4);
+  const footMat = new THREE.MeshPhongMaterial({ color: 0xff8c00 });
+  const footL = new THREE.Mesh(footGeo, footMat); footL.position.set(-0.25, 0.05, 0.2); duckGroup.add(footL);
+  const footR = new THREE.Mesh(footGeo, footMat); footR.position.set(0.25, 0.05, 0.2); duckGroup.add(footR);
+  
+  if (color2 === 0xffd700) {
+    const hatGeo = new THREE.CylinderGeometry(0.3, 0.35, 0.3, 8);
+    const hat = new THREE.Mesh(hatGeo, new THREE.MeshPhongMaterial({ color: 0x000000 }));
+    hat.position.set(0, 1.85, 0.3); duckGroup.add(hat);
+  }
+  
+  return duckGroup;
+}
+
+function createCar(color) {
+  const carGroup = new THREE.Group();
+  const bodyGeo = new THREE.BoxGeometry(1.6, 0.8, 3.2);
+  const bodyMat = new THREE.MeshPhongMaterial({ color: color, emissive: color, emissiveIntensity: 0.2 });
+  const body = new THREE.Mesh(bodyGeo, bodyMat);
+  body.position.y = 0.6; carGroup.add(body);
+  
+  const topGeo = new THREE.BoxGeometry(1.4, 0.7, 1.8);
+  const top = new THREE.Mesh(topGeo, bodyMat);
+  top.position.set(0, 1.3, -0.2); carGroup.add(top);
+  
+  const windowGeo = new THREE.BoxGeometry(1.3, 0.5, 0.1);
+  const windowMat = new THREE.MeshPhongMaterial({ color: 0x87CEEB, transparent: true, opacity: 0.6 });
+  const frontWin = new THREE.Mesh(windowGeo, windowMat);
+  frontWin.position.set(0, 1.3, 0.75); carGroup.add(frontWin);
+  const backWin = new THREE.Mesh(windowGeo, windowMat);
+  backWin.position.set(0, 1.3, -1.15); carGroup.add(backWin);
+  
+  const wheelGeo = new THREE.CylinderGeometry(0.3, 0.3, 0.2, 12);
+  wheelGeo.rotateZ(Math.PI / 2);
+  const wheelMat = new THREE.MeshPhongMaterial({ color: 0x1a1a1a });
+  const positions = [[-0.8, 0.3, 1], [0.8, 0.3, 1], [-0.8, 0.3, -1], [0.8, 0.3, -1]];
+  positions.forEach(pos => {
+    const wheel = new THREE.Mesh(wheelGeo, wheelMat);
+    wheel.position.set(...pos); carGroup.add(wheel);
+  });
+  
+  const lightGeo = new THREE.SphereGeometry(0.15, 8, 8);
+  const lightMat = new THREE.MeshBasicMaterial({ color: 0xffff00 });
+  const lightL = new THREE.Mesh(lightGeo, lightMat); lightL.position.set(-0.5, 0.6, 1.6); carGroup.add(lightL);
+  const lightR = new THREE.Mesh(lightGeo, lightMat); lightR.position.set(0.5, 0.6, 1.6); carGroup.add(lightR);
+  
+  return carGroup;
+}
+
+function createChaser() {
+  const chaserGroup = new THREE.Group();
+  const bodyGeo = new THREE.SphereGeometry(0.8, 12, 12);
+  const bodyMat = new THREE.MeshPhongMaterial({ color: 0x1a0033, emissive: 0x660066, emissiveIntensity: 0.5 });
+  const body = new THREE.Mesh(bodyGeo, bodyMat);
+  body.position.y = 0.9; body.scale.set(1, 1.3, 1); chaserGroup.add(body);
+  
+  const eyeGeo = new THREE.SphereGeometry(0.15, 8, 8);
+  const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff0000 });
+  const eyeL = new THREE.Mesh(eyeGeo, eyeMat); eyeL.position.set(-0.3, 1.3, 0.8); chaserGroup.add(eyeL);
+  const eyeR = new THREE.Mesh(eyeGeo, eyeMat); eyeR.position.set(0.3, 1.3, 0.8); chaserGroup.add(eyeR);
+  
+  for(let i = 0; i < 5; i++) {
+    const tooth = new THREE.Mesh(
+      new THREE.ConeGeometry(0.08, 0.2, 4),
+      new THREE.MeshPhongMaterial({ color: 0xffffff })
+    );
+    tooth.position.set(-0.2 + i * 0.1, 0.85, 0.8);
+    tooth.rotation.x = Math.PI; chaserGroup.add(tooth);
+  }
+  
+  return chaserGroup;
+}
+
+function createRoadSegment(zPos) {
+  const segment = new THREE.Group();
+  
+  // Yol
+  const roadGeo = new THREE.PlaneGeometry(ROAD_WIDTH, SEGMENT_LENGTH);
+  const roadMat = new THREE.MeshPhongMaterial({ color: 0x333333 });
+  const roadMesh = new THREE.Mesh(roadGeo, roadMat);
+  roadMesh.rotation.x = -Math.PI / 2;
+  roadMesh.receiveShadow = true;
+  segment.add(roadMesh);
+  
+  // Yol kenar çizgileri
+  const sideMat = new THREE.MeshPhongMaterial({ color: 0xffffff });
+  const leftSide = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.05, SEGMENT_LENGTH), sideMat);
+  leftSide.position.set(-ROAD_WIDTH/2, 0.03, 0); segment.add(leftSide);
+  const rightSide = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.05, SEGMENT_LENGTH), sideMat);
+  rightSide.position.set(ROAD_WIDTH/2, 0.03, 0); segment.add(rightSide);
+  
+  // Şerit çizgileri
+  const markMat = new THREE.MeshPhongMaterial({ color: 0xffff00 });
+  for (let z = -SEGMENT_LENGTH/2 + 4; z < SEGMENT_LENGTH/2; z += 8) {
+    const mark1 = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.05, 3), markMat);
+    mark1.position.set(-LANE_WIDTH/2, 0.04, z); segment.add(mark1);
+    const mark2 = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.05, 3), markMat);
+    mark2.position.set(LANE_WIDTH/2, 0.04, z); segment.add(mark2);
+  }
+  
+  // Çimen
+  const grassMat = new THREE.MeshPhongMaterial({ color: 0x4a7c4e });
+  const leftGrass = new THREE.Mesh(new THREE.PlaneGeometry(50, SEGMENT_LENGTH), grassMat);
+  leftGrass.rotation.x = -Math.PI / 2; 
+  leftGrass.position.set(-ROAD_WIDTH/2 - 25, -0.01, 0); 
+  segment.add(leftGrass);
+  const rightGrass = new THREE.Mesh(new THREE.PlaneGeometry(50, SEGMENT_LENGTH), grassMat);
+  rightGrass.rotation.x = -Math.PI / 2; 
+  rightGrass.position.set(ROAD_WIDTH/2 + 25, -0.01, 0); 
+  segment.add(rightGrass);
+  
+  segment.position.z = zPos;
+  return segment;
+}
+
+function createLevel(level) {
+  // Temizle
+  roadSegments.forEach(s => scene.remove(s));
+  roadSegments = [];
+  cars.forEach(c => scene.remove(c));
+  cars = [];
+  coins.forEach(c => scene.remove(c));
+  coins = [];
+  if (enemyChaser) scene.remove(enemyChaser);
+  
+  // Yol segmentlerini oluştur (görünür alan)
+  for (let i = 0; i < VISIBLE_SEGMENTS; i++) {
+    const segment = createRoadSegment(-i * SEGMENT_LENGTH);
+    scene.add(segment);
+    roadSegments.push(segment);
+  }
+  
+  // Toplam mesafe
+  totalDistance = 300 + (currentLevel - 1) * 150;
+  
+  // Arabalar - İlk bölümlerde daha az, daha geniş aralıklı
+  const numCars = Math.min(15 + level, 40);
+  const carColors = [0xff0000, 0x0000ff, 0x00ff00, 0xffff00, 0xff00ff, 0x00ffff, 0xffa500, 0x800080];
+  
+  for (let i = 0; i < numCars; i++) {
+    const lane = Math.floor(Math.random() * 3) - 1;
+    const car = createCar(carColors[Math.floor(Math.random() * carColors.length)]);
+    car.position.set(
+      lane * LANE_WIDTH + (Math.random() - 0.5) * 0.5,
+      0,
+      -SAFE_ZONE - i * 14 - Math.random() * 6
+    );
+    car.userData.lane = lane;
+    car.userData.isCar = true;
+    car.userData.dir = Math.random() > 0.3 ? 1 : -1;
+    if (car.userData.dir === -1) car.rotation.y = Math.PI;
+    scene.add(car);
+    cars.push(car);
+  }
+  
+  // Altınlar
+  const numCoins = 30 + Math.floor(level / 2);
+  for (let i = 0; i < numCoins; i++) {
+    const coinGeo = new THREE.CylinderGeometry(0.3, 0.3, 0.1, 16);
+    coinGeo.rotateX(Math.PI / 2);
+    const coin = new THREE.Mesh(coinGeo, new THREE.MeshPhongMaterial({ 
+      color: 0xffd700, emissive: 0xffd700, emissiveIntensity: 0.4 
+    }));
+    const lane = Math.floor(Math.random() * 3) - 1;
+    coin.position.set(
+      lane * LANE_WIDTH + (Math.random() - 0.5) * 0.5,
+      1 + Math.random() * 1.5,
+      -SAFE_ZONE - i * 10 - Math.random() * 5
+    );
+    coin.userData.isCoin = true;
+    scene.add(coin);
+    coins.push(coin);
+  }
+  
+  // Kovalayan
+  enemyChaser = createChaser();
+  enemyChaser.position.set(0, 0, 8);
+  scene.add(enemyChaser);
+  
+  duck.position.set(0, 1, 0);
+  duck.rotation.y = Math.PI;
+  duckVelocityY = 0;
+  isJumping = false;
+  isOnGround = true;
+  distanceTraveled = 0;
+  levelStartTime = Date.now();
+  
+  camera.position.set(0, 5, 8);
+  camera.lookAt(duck.position);
+  
+  document.getElementById('levelDisplay').textContent = level;
+}
+
+function updateRoadSegments() {
+  // Ördek ilerledikçe arkada kalan segmentleri öne taşı
+  roadSegments.forEach(segment => {
+    const dist = duck.position.z - segment.position.z;
+    // Eğer segment ördeğin çok gerisindeyse (200m+), öne taşı
+    if (dist > SEGMENT_LENGTH) {
+      // En uzak segmenti bul
+      let farthest = roadSegments[0];
+      roadSegments.forEach(s => {
+        if (s.position.z < farthest.position.z) farthest = s;
+      });
+      segment.position.z = farthest.position.z - SEGMENT_LENGTH;
+    }
+  });
+  
+  // Arabaları ve altınları da kaydır
+  cars.forEach(car => {
+    if (duck.position.z - car.position.z > 50) {
+      // Çok geride kaldı, en uzak arabanın önüne taşı
+      let farthestZ = 0;
+      cars.forEach(c => { if (c.position.z < farthestZ) farthestZ = c.position.z; });
+      car.position.z = farthestZ - 14 - Math.random() * 6;
+      // Rastgele şerit değiştir
+      const newLane = Math.floor(Math.random() * 3) - 1;
+      car.position.x = newLane * LANE_WIDTH;
+      car.userData.lane = newLane;
+    }
+  });
+  
+  coins.forEach(coin => {
+    if (duck.position.z - coin.position.z > 50) {
+      let farthestZ = 0;
+      coins.forEach(c => { if (c.position.z < farthestZ) farthestZ = c.position.z; });
+      coin.position.z = farthestZ - 10 - Math.random() * 5;
+    }
+  });
+  
+  // Kovalayan da çok geride kalırsa öne gelsin
+  if (enemyChaser && duck.position.z - enemyChaser.position.z > 100) {
+    enemyChaser.position.z = duck.position.z - 8;
+  }
+}
+
+function initScene() {
+  scene = new THREE.Scene();
+  
+  const skyGeo = new THREE.SphereGeometry(150, 32, 32);
+  const sky = new THREE.Mesh(skyGeo, new THREE.MeshBasicMaterial({ color: 0x87CEEB, side: THREE.BackSide }));
+  scene.add(sky);
+  scene.fog = new THREE.Fog(0x87CEEB, 50, 180);
+  
+  camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+  camera.position.set(0, 5, 8);
+  
+  renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('gameCanvas'), antialias: true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(window.devicePixelRatio);
+  renderer.shadowMap.enabled = true;
+  
+  scene.add(new THREE.AmbientLight(0xffffff, 0.6));
+  const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+  dirLight.position.set(10, 20, 10);
+  dirLight.castShadow = true;
+  scene.add(dirLight);
+  
+  if (selectedCharacter === 'sleazy') {
+    duck = createDuck(0xffffff, 0xffd700);
+  } else {
+    duck = createDuck(0x8B7355, 0x654321);
+  }
+  duck.castShadow = true;
+  scene.add(duck);
+  
+  clock = new THREE.Clock();
+}
+
+function showMenu(menuId) {
+  hideAllMenus();
+  document.getElementById(menuId).style.display = 'flex';
+}
+
+function hideAllMenus() {
+  document.getElementById('mainMenu').style.display = 'none';
+  document.getElementById('characterSelect').style.display = 'none';
+  document.getElementById('settings').style.display = 'none';
+}
+
+function selectCharacter(char) {
+  selectedCharacter = char;
+  showNotification('✅ ' + (char === 'sleazy' ? 'Yavşak Ördek' : 'Çirkin Ördek') + ' seçildi');
+  setTimeout(() => { hideAllMenus(); showMenu('mainMenu'); }, 1000);
+}
+
+function updateSpeed(val) { gameSpeed = parseFloat(val); document.getElementById('speedValue').textContent = gameSpeed.toFixed(1) + 'x'; }
+function updateDifficulty(val) { 
+  difficulty = parseInt(val); 
+  document.getElementById('difficultyValue').textContent = ['Kolay', 'Normal', 'Zor'][difficulty-1]; 
+}
+
+function showNotification(text) {
+  const notif = document.getElementById('notification');
+  notif.textContent = text;
+  notif.style.display = 'block';
+  setTimeout(() => notif.style.display = 'none', 3000);
+}
+
+function updateSkillBar() {
+  const skillBar = document.getElementById('skillBar');
+  const charSkills = skills[selectedCharacter];
+  skillBar.innerHTML = '';
+  charSkills.forEach((skill, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'skill-btn';
+    if (skill.cooldown > 0) {
+      btn.disabled = true;
+      btn.textContent = `${skill.name} (${Math.ceil(skill.cooldown/1000)}s)`;
+    } else {
+      btn.textContent = `${skill.name} [${skill.key}]`;
+    }
+    btn.onclick = () => activateSkill(i);
+    skillBar.appendChild(btn);
+  });
+}
+
+function activateSkill(index) {
+  const charSkills = skills[selectedCharacter];
+  const skill = charSkills[index];
+  if (skill.cooldown > 0) return;
+  
+  skill.active = true;
+  skill.cooldown = skill.maxCooldown;
+  showNotification('✨ ' + skill.name);
+  playSound(1000, 0.2);
+  
+  if (skill.name === 'Ördeğin Gözleri') {
+    coins.forEach(c => c.material.emissiveIntensity = 0.9);
+  }
+  
+  setTimeout(() => {
+    skill.active = false;
+    if (skill.name === 'Ördeğin Gözleri') {
+      coins.forEach(c => c.material.emissiveIntensity = 0.4);
+    }
+  }, skill.duration || 1);
+}
+
+function startGame() {
+  initAudio();
+  hideAllMenus();
+  document.getElementById('hud').style.display = 'block';
+  gameState = 'playing';
+  initScene();
+  createLevel(currentLevel);
+  updateSkillBar();
+  gameLoop();
+  showNotification('🎮 Bölüm ' + currentLevel + ' - Koş!');
+}
+
+function nextLevel() {
+  document.getElementById('levelComplete').style.display = 'none';
+  currentLevel++;
+  if (currentLevel > 500) { currentLevel = 1; score = 0; }
+  saveGame();
+  createLevel(currentLevel);
+  gameState = 'playing';
+  updateSkillBar();
+}
+
+function gameOver() {
+  gameState = 'gameOver';
+  document.getElementById('finalScore').textContent = score;
+  document.getElementById('finalLevel').textContent = currentLevel;
+  document.getElementById('gameOver').style.display = 'flex';
+  document.getElementById('hud').style.display = 'none';
+  playSound(150, 0.8);
+}
+
+function restartGame() {
+  document.getElementById('gameOver').style.display = 'none';
+  score = 0; lives = 3; currentLevel = 1;
+  document.getElementById('hud').style.display = 'block';
+  initScene();
+  createLevel(currentLevel);
+  gameState = 'playing';
+  updateSkillBar();
+  document.getElementById('livesDisplay').textContent = lives;
+}
+
+function backToMenu() {
+  document.getElementById('gameOver').style.display = 'none';
+  showMenu('mainMenu');
+}
+
+function handleInput() {
+  if (gameState !== 'playing') return;
+  
+  // YAVAŞ BAŞLA, YAVAS HIZLAN
+  const elapsed = (Date.now() - levelStartTime) / 1000;
+  
+  let speedMultiplier = 0.3;
+  if (elapsed < 3) {
+    speedMultiplier = 0.3;
+  } else if (elapsed < 8) {
+    speedMultiplier = 0.3 + ((elapsed - 3) / 5) * 0.7;
+  } else {
+    speedMultiplier = 1.0 + Math.min(currentLevel * 0.05, 1.0);
+  }
+  
+  const baseSpeed = 0.25 * gameSpeed;
+  let speedBonus = 1;
+  const charSkills = skills[selectedCharacter];
+  charSkills.forEach(skill => {
+    if (skill.active && (skill.name === 'Süslü Kanat' || skill.name === 'Saldırıcı')) speedBonus = 1.6;
+  });
+  
+  const moveSpeed = baseSpeed * speedMultiplier * speedBonus;
+  duck.position.z -= moveSpeed;
+  distanceTraveled += moveSpeed;
+  
+  const sideSpeed = 0.2 * gameSpeed;
+  if (keys['a'] || keys['arrowleft']) duck.position.x -= sideSpeed;
+  if (keys['d'] || keys['arrowright']) duck.position.x += sideSpeed;
+  
+  duck.position.x = Math.max(-ROAD_WIDTH/2 + 0.5, Math.min(ROAD_WIDTH/2 - 0.5, duck.position.x));
+  
+  if ((keys[' '] || keys['space']) && isOnGround) {
+    duckVelocityY = 0.3;
+    isJumping = true;
+    isOnGround = false;
+    playJumpSound();
+  }
+  
+  if (!isOnGround) {
+    duckVelocityY -= 0.015;
+    duck.position.y += duckVelocityY;
+    if (duck.position.y <= 1) {
+      duck.position.y = 1;
+      duckVelocityY = 0;
+      isJumping = false;
+      isOnGround = true;
+    }
+  }
+  
+  if (keys['a'] || keys['arrowleft']) duck.rotation.y = Math.PI + Math.PI/4;
+  else if (keys['d'] || keys['arrowright']) duck.rotation.y = Math.PI - Math.PI/4;
+  else duck.rotation.y = Math.PI;
+  
+  if (isJumping) duck.rotation.x = -0.3;
+  else duck.rotation.x = 0;
+}
+
+function checkCollisions() {
+  if (!duck) return;
+  
+  coins.forEach((coin, i) => {
+    if (duck.position.distanceTo(coin.position) < 1.2) {
+      scene.remove(coin);
+      coins.splice(i, 1);
+      score++;
+      document.getElementById('scoreDisplay').textContent = score;
+      playCoinSound();
+    }
+    coin.rotation.z += 0.05;
+  });
+  
+  cars.forEach(car => {
+    if (duck.position.distanceTo(car.position) < 2) {
+      lives--;
+      document.getElementById('livesDisplay').textContent = lives;
+      playHurtSound();
+      duck.position.z += 3;
+      distanceTraveled -= 3;
+      
+      if (lives <= 0) {
+        gameOver();
+        return;
+      }
+      showNotification('💥 Araba çarptı! Kalan can: ' + lives);
+    }
+    
+    if (Math.random() < 0.01) {
+      car.position.z += car.userData.dir * 0.1;
+    }
+  });
+  
+  if (enemyChaser) {
+    const chaserSpeed = 0.25 + (difficulty * 0.05) + (currentLevel * 0.002);
+    const dirToDuck = duck.position.clone().sub(enemyChaser.position);
+    const distToDuck = dirToDuck.length();
+    
+    if (distToDuck > 3) {
+      dirToDuck.normalize();
+      enemyChaser.position.add(dirToDuck.multiplyScalar(chaserSpeed * gameSpeed));
+    }
+    
+    const chaserPercent = Math.max(5, Math.min(100, (1 - distToDuck / 20) * 100));
+    document.getElementById('chaserFill').style.width = chaserPercent + '%';
+    
+    if (distToDuck < 1.5) {
+      gameOver();
+    }
+  }
+  
+  // Mesafe çubuğu (yazı yok, sadece çubuk)
+  const distPercent = Math.min(100, (distanceTraveled / totalDistance) * 100);
+  document.getElementById('distanceFill').style.width = distPercent + '%';
+  
+  // HARİTA TEKRARLAMA
+  updateRoadSegments();
+  
+  if (distanceTraveled >= totalDistance) {
+    levelComplete();
+  }
+}
+
+function levelComplete() {
+  gameState = 'levelComplete';
+  const points = Math.random() > 0.5 ? 2 : 1;
+  score += points;
+  document.getElementById('pointsEarned').textContent = points;
+  document.getElementById('scoreDisplay').textContent = score;
+  document.getElementById('levelComplete').style.display = 'flex';
+  playLevelSound();
+  saveGame();
+}
+
+function playJumpSound() { playSound(400, 0.1); }
+function playCoinSound() { playSound(800, 0.15); }
+function playHurtSound() { playSound(150, 0.3); }
+function playLevelSound() { playSound(600, 0.2); playSound(900, 0.3); }
+
+function updateCamera() {
+  if (!duck) return;
+  const targetX = duck.position.x * 0.3;
+  const targetZ = duck.position.z + 10;
+  const targetY = 5;
+  camera.position.x += (targetX - camera.position.x) * 0.1;
+  camera.position.y += (targetY - camera.position.y) * 0.05;
+  camera.position.z += (targetZ - camera.position.z) * 0.1;
+  camera.lookAt(duck.position.x, duck.position.y + 1, duck.position.z - 2);
+}
+
+function updateSkills(deltaTime) {
+  const charSkills = skills[selectedCharacter];
+  let needsUpdate = false;
+  charSkills.forEach(skill => {
+    if (skill.cooldown > 0) {
+      skill.cooldown = Math.max(0, skill.cooldown - deltaTime);
+      needsUpdate = true;
+    }
+  });
+  if (needsUpdate) updateSkillBar();
+}
+
+function gameLoop() {
+  requestAnimationFrame(gameLoop);
+  if (gameState !== 'playing') {
+    if (renderer && scene) renderer.render(scene, camera);
+    return;
+  }
+  const deltaTime = clock.getDelta() * 1000;
+  handleInput();
+  checkCollisions();
+  updateCamera();
+  updateSkills(deltaTime);
+  renderer.render(scene, camera);
+}
+
+window.addEventListener('keydown', (e) => {
+  const key = e.key.toLowerCase();
+  keys[key] = true; keys[e.key] = true; keys[e.code.toLowerCase()] = true;
+  if (gameState === 'playing') {
+    if (key === '1') activateSkill(0);
+    if (key === '2') activateSkill(1);
+    if (key === '3') activateSkill(2);
+  }
+});
+
+window.addEventListener('keyup', (e) => {
+  const key = e.key.toLowerCase();
+  keys[key] = false; keys[e.key] = false; keys[e.code.toLowerCase()] = false;
+});
+
+window.addEventListener('resize', () => {
+  if (camera && renderer) {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  }
+});
+
+let touchStartX = 0;
+document.addEventListener('touchstart', (e) => { touchStartX = e.touches[0].clientX; });
+document.addEventListener('touchmove', (e) => {
+  if (gameState !== 'playing') return;
+  const diffX = e.touches[0].clientX - touchStartX;
+  if (Math.abs(diffX) > 30) {
+    if (diffX > 0) keys['d'] = true; else keys['a'] = true;
+  }
+});
+document.addEventListener('touchend', () => { keys['a'] = false; keys['d'] = false; });
+
+window.addEventListener('load', () => {
+  if (loadGame()) {
+    document.getElementById('userInfo').textContent = '💾 Kayıtlı oyun - Bölüm: ' + currentLevel;
+  } else {
+    document.getElementById('userInfo').textContent = '🎮 Yeni macera!';
+  }
+  setInterval(() => { if (gameState === 'playing') saveGame(); }, 30000);
+});
+</script>
+</body>
+</html>
